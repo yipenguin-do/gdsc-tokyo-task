@@ -1,6 +1,10 @@
 import { MagnifyingGlassIcon, BellIcon } from '@heroicons/react/24/outline';
 
-export default function Header() {
+interface HeaderProps {
+  onCreateProjectClick?: () => void;
+}
+
+export default function Header({ onCreateProjectClick }: HeaderProps) {
   return (
     <header className="h-20 bg-transparent px-8 flex items-center justify-between sticky top-0 z-10 pt-4">
       <div className="flex-1 max-w-2xl relative">
@@ -13,7 +17,10 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-4 ml-4">
-        <button className="px-5 py-2.5 bg-[#1e3a8a] text-white text-sm font-medium rounded-lg hover:bg-blue-900 transition-colors shadow-sm">
+        <button 
+          onClick={onCreateProjectClick}
+          className="px-5 py-2.5 bg-[#1e3a8a] text-white text-sm font-medium rounded-lg hover:bg-blue-900 transition-colors shadow-sm"
+        >
           Create Project
         </button>
         

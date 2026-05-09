@@ -1,17 +1,21 @@
-import { Task } from '@/types/task';
+import { Task, Status } from '@/types/task';
 import { PriorityBadge, StatusIndicator } from './StatusBadge';
-import { EllipsisVerticalIcon } from '@heroicons/react/24/outline';
+import { EllipsisVerticalIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 interface TaskTableProps {
   tasks: Task[];
+  onStatusChange?: (id: string, newStatus: Status) => void;
+  onDelete?: (id: string) => void;
+  onToggleCompleted?: (id: string) => void;
 }
 
-export default function TaskTable({ tasks }: TaskTableProps) {
+export default function TaskTable({ tasks, onStatusChange, onDelete, onToggleCompleted }: TaskTableProps) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/50">
+            <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider w-10"></th>
             <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Task Name</th>
             <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Assignee</th>
             <th className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Due Date</th>
@@ -22,7 +26,15 @@ export default function TaskTable({ tasks }: TaskTableProps) {
         </thead>
         <tbody className="divide-y divide-slate-100">
           {tasks.map((task) => (
-            <tr key={task.id} className="hover:bg-slate-50 transition-colors group">
+            <tr key={task.id} className={`hover:bg-slate-50 transition-colors group ${task.completed ? 'opacity-60 bg-slate-50/50' : ''}`}>
+              <td className="py-4 pl-6 pr-2">
+                <input
+                  type="checkbox"
+                  checked={task.completed}
+                  onChange={() => onToggleCompleted?.(task.id)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#1e3a8a] focus:ring-[#1e3a8a] cursor-pointer"
+                />
+              </td>
               <td className="py-4 px-6">
                 <div>
                   <div className="font-medium text-slate-900">{task.text}</div>
@@ -50,13 +62,34 @@ export default function TaskTable({ tasks }: TaskTableProps) {
               <td className="py-4 px-6">
                 <PriorityBadge priority={task.priority} />
               </td>
-              <td className="py-4 px-6">
-                <StatusIndicator status={task.status} />
+              <td className="py-4 px-6 relative">
+                <div className="flex items-center gap-2 group/status relative">
+                  <StatusIndicator status={task.status} />
+                  <select
+                    value={task.status}
+                    onChange={(e) => onStatusChange?.(task.id, e.target.value as Status)}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                  >
+                    <option value="Planned">Planned</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Reviewing">Reviewing</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
               </td>
               <td className="py-4 px-6 text-right">
-                <button className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
-                  <EllipsisVerticalIcon className="w-5 h-5" />
-                </button>
+                <div className="flex justify-end gap-2">
+                  <button 
+                    onClick={() => onDelete?.(task.id)}
+                    className="p-2 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                    title="Delete task"
+                  >
+                    <TrashIcon className="w-5 h-5" />
+                  </button>
+                  <button className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
+                    <EllipsisVerticalIcon className="w-5 h-5" />
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

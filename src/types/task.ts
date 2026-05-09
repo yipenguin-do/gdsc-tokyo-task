@@ -7,6 +7,13 @@ export interface Assignee {
   role?: string;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: number;
+}
+
 export interface Task {
   id: string;
   text: string;
@@ -17,6 +24,7 @@ export interface Task {
   status: Status;
   completed: boolean;
   createdAt: number;
+  projectId?: string;
 }
 
 export type FilterType = 'All' | 'Active' | 'Completed';
