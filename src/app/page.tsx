@@ -1,25 +1,34 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Task, FilterType } from '@/types/task';
-import TaskInput from '@/components/TaskInput';
-import TaskList from '@/components/TaskList';
-import FilterBar from '@/components/FilterBar';
+import Sidebar from '@/components/Sidebar';
+import Header from '@/components/Header';
+import TaskTable from '@/components/TaskTable';
+import TaskModal from '@/components/TaskModal';
+import { Task } from '@/types/task';
 
 export default function Home() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [filter, setFilter] = useState<FilterType>('All');
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
 
   // Load from LocalStorage
   useEffect(() => {
-    const saved = localStorage.getItem('task-manager-data');
+    const saved = localStorage.getItem('taskmaster-pro-data');
     if (saved) {
       try {
-        setTasks(JSON.parse(saved));
+        const parsedTasks = JSON.parse(saved);
+        setTasks(parsedTasks);
       } catch (e) {
         console.error('Failed to parse tasks', e);
+        setTasks([]);
       }
+    } else {
+      setTasks([]);
     }
     setIsLoaded(true);
   }, []);
@@ -27,79 +36,149 @@ export default function Home() {
   // Save to LocalStorage
   useEffect(() => {
     if (isLoaded) {
-      localStorage.setItem('task-manager-data', JSON.stringify(tasks));
+      localStorage.setItem('taskmaster-pro-data', JSON.stringify(tasks));
     }
   }, [tasks, isLoaded]);
 
-  const handleAddTask = (text: string) => {
-    const newTask: Task = {
-      id: crypto.randomUUID(),
-      text,
-      completed: false,
-      createdAt: Date.now(),
-    };
-    setTasks(prev => [newTask, ...prev]);
-  };
-
-  const handleToggleTask = (id: string) => {
-    setTasks(prev => prev.map(task => 
-      task.id === id ? { ...task, completed: !task.completed } : task
-    ));
+  const handleSaveTask = (taskData: Omit<Task, 'id' | 'createdAt' | 'completed'>, id?: string) => {
+    if (id) {
+      // Edit
+      setTasks(prev => prev.map(t => t.id === id ? { ...t, ...taskData } : t));
+    } else {
+      // Add
+      const newTask: Task = {
+        ...taskData,
+        id: crypto.randomUUID(),
+        completed: taskData.status === 'Completed',
+        createdAt: Date.now(),
+      };
+      setTasks(prev => [newTask, ...prev]);
+    }
   };
 
   const handleDeleteTask = (id: string) => {
-    setTasks(prev => prev.filter(task => task.id !== id));
+    setDeletingTaskId(id);
   };
 
-  const handleEditTask = (id: string, newText: string) => {
-    setTasks(prev => prev.map(task => 
-      task.id === id ? { ...task, text: newText } : task
-    ));
+  const confirmDelete = () => {
+    if (deletingTaskId) {
+      setTasks(prev => prev.filter(t => t.id !== deletingTaskId));
+      setDeletingTaskId(null);
+    }
   };
 
-  const filteredTasks = tasks.filter(task => {
-    if (filter === 'Active') return !task.completed;
-    if (filter === 'Completed') return task.completed;
-    return true;
-  });
-
-  const taskCounts = {
-    all: tasks.length,
-    active: tasks.filter(t => !t.completed).length,
-    completed: tasks.filter(t => t.completed).length,
+  const openNewTaskModal = () => {
+    setEditingTask(undefined);
+    setIsModalOpen(true);
   };
+
+  const openEditTaskModal = (task: Task) => {
+    setEditingTask(task);
+    setIsModalOpen(true);
+  };
+
+  // Fuzzy Search Algorithm based on point system (Stricter Version)
+  const getFilteredTasks = () => {
+    if (!searchQuery.trim()) return tasks;
+
+    const query = searchQuery.toLowerCase().trim();
+    const queryChars = query.replace(/\s+/g, '').split('');
+    // Stricter threshold: require matching 100% of characters (or exact substring)
+    const threshold = queryChars.length * 2; 
+
+    const scoredTasks = tasks.map(task => {
+      let score = 0;
+      const taskString = `${task.text} ${task.subtitle || ''} ${task.assignee.name} ${task.status}`.toLowerCase();
+      
+      // Bonus points for exact substring match (very high priority)
+      if (taskString.includes(query)) {
+        score += 100;
+      } else {
+        // Point system for partial/character matching
+        // Only give points if characters match in sequence somewhat
+        let lastIndex = -1;
+        for (const char of queryChars) {
+          const index = taskString.indexOf(char, lastIndex + 1);
+          if (index !== -1) {
+            score += 2; // Found character
+            if (lastIndex !== -1 && index === lastIndex + 1) {
+              score += 1; // Consecutive characters
+            }
+            lastIndex = index;
+          } else {
+            // Missing character, penalize heavily
+            score -= 5;
+          }
+        }
+      }
+      
+      return { task, score };
+    });
+
+    return scoredTasks
+      .filter(item => item.score >= threshold)
+      .sort((a, b) => b.score - a.score)
+      .map(item => item.task);
+  };
+
+  const filteredTasks = getFilteredTasks();
 
   if (!isLoaded) return null;
 
   return (
-    <main className="flex-1 w-full max-w-3xl mx-auto py-12 px-6 flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
-          Task Manager
-        </h1>
-        <p className="text-zinc-400 text-lg">Manage your tasks beautifully.</p>
-      </header>
+    <div className="flex w-full min-h-screen bg-[#f1f5f9]">
+      <Sidebar onNewTask={openNewTaskModal} />
+      
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+        
+        <main className="p-8 flex-1 overflow-y-auto">
+          <div className="max-w-6xl mx-auto space-y-8">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-800">Task Directory</h2>
+              <p className="text-sm text-slate-500 mt-1">Manage and track your active enterprise projects.</p>
+            </div>
 
-      <div className="flex flex-col gap-6">
-        <TaskInput onAdd={handleAddTask} />
-        
-        {tasks.length > 0 && (
-          <FilterBar 
-            currentFilter={filter} 
-            onFilterChange={setFilter} 
-            taskCounts={taskCounts} 
-          />
-        )}
-        
-        <div className="bg-white/5 border border-white/10 rounded-3xl p-4 md:p-6 backdrop-blur-xl shadow-2xl">
-          <TaskList 
-            tasks={filteredTasks} 
-            onToggle={handleToggleTask} 
-            onDelete={handleDeleteTask} 
-            onEdit={handleEditTask} 
-          />
-        </div>
+            <TaskTable 
+              tasks={filteredTasks} 
+              onEdit={openEditTaskModal} 
+              onDelete={handleDeleteTask} 
+            />
+
+          </div>
+        </main>
       </div>
-    </main>
+
+      <TaskModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onSave={handleSaveTask} 
+        initialData={editingTask} 
+      />
+
+      {/* Custom Delete Confirmation Modal */}
+      {deletingTaskId && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200 p-6 text-center">
+            <h3 className="text-lg font-bold text-slate-800 mb-2">Delete Task</h3>
+            <p className="text-sm text-slate-500 mb-6">Are you sure you want to delete this task? This action cannot be undone.</p>
+            <div className="flex justify-center gap-3">
+              <button 
+                onClick={() => setDeletingTaskId(null)}
+                className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={confirmDelete}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
