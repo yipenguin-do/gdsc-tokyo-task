@@ -55,18 +55,43 @@ export async function getTasks(projectId?: string) {
   return tasks.map(mapTask);
 }
 
-export async function addTask(text: string, projectId?: string) {
+export async function addTask(
+  taskData: Omit<Task, 'id' | 'createdAt' | 'completed' | 'projectId'>,
+  projectId?: string
+) {
   await prisma.task.create({
     data: {
-      text,
-      assigneeName: 'Current User',
-      assigneeAvatar: '',
-      assigneeRole: 'Developer',
-      dueDate: 'TBD',
-      priority: 'Normal',
-      status: 'Planned',
-      completed: false,
+      text: taskData.text,
+      subtitle: taskData.subtitle,
+      assigneeName: taskData.assignee.name,
+      assigneeAvatar: taskData.assignee.avatar || '',
+      assigneeRole: taskData.assignee.role,
+      dueDate: taskData.dueDate,
+      priority: taskData.priority,
+      status: taskData.status,
+      completed: taskData.status === 'Completed',
       projectId: projectId || null,
+    },
+  });
+  revalidatePath('/');
+}
+
+export async function editTask(
+  id: string,
+  taskData: Omit<Task, 'id' | 'createdAt' | 'completed' | 'projectId'>
+) {
+  await prisma.task.update({
+    where: { id },
+    data: {
+      text: taskData.text,
+      subtitle: taskData.subtitle,
+      assigneeName: taskData.assignee.name,
+      assigneeAvatar: taskData.assignee.avatar || '',
+      assigneeRole: taskData.assignee.role,
+      dueDate: taskData.dueDate,
+      priority: taskData.priority,
+      status: taskData.status,
+      completed: taskData.status === 'Completed',
     },
   });
   revalidatePath('/');

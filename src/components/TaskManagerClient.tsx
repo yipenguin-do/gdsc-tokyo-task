@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
-import Sidebar from '@/components/Sidebar';
+import { useState, useMemo, useEffect } from 'react';
 import Header from '@/components/Header';
 import TaskTable from '@/components/TaskTable';
-import TaskInput from '@/components/TaskInput';
 import CreateProjectModal from '@/components/CreateProjectModal';
+import TaskModal from '@/components/TaskModal';
 import { Task, Status, Project } from '@/types/task';
-import { addTask, updateTaskStatus, toggleTaskCompletion, deleteTask, createProject } from '@/app/actions';
+import { addTask, updateTaskStatus, toggleTaskCompletion, deleteTask, createProject, editTask } from '@/app/actions';
 
 interface Props {
   initialTasks: Task[];
@@ -20,8 +19,8 @@ export default function TaskManagerClient({ initialTasks, initialProjects }: Pro
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
-  
-  const taskInputRef = useRef<HTMLDivElement>(null);
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
 
   useEffect(() => {
     setTasks(initialTasks);
@@ -61,20 +60,35 @@ export default function TaskManagerClient({ initialTasks, initialProjects }: Pro
     await toggleTaskCompletion(id);
   };
 
-  const handleAddTask = async (text: string) => {
-    const tempTask: Task = {
-      id: 'temp-' + Date.now().toString(),
-      text,
-      assignee: { name: 'Current User', avatar: '', role: 'Developer' },
-      dueDate: 'TBD',
-      priority: 'Normal',
-      status: 'Planned',
-      completed: false,
-      createdAt: Date.now(),
-      projectId: selectedProjectId || undefined,
-    };
-    setTasks([tempTask, ...tasks]);
-    await addTask(text, selectedProjectId || undefined);
+  const handleSaveTask = async (taskData: Omit<Task, 'id' | 'createdAt' | 'completed'>, id?: string) => {
+    if (id) {
+      setTasks(tasks.map(t => t.id === id ? { ...t, ...taskData, completed: taskData.status === 'Completed' } : t));
+      await editTask(id, {
+        text: taskData.text,
+        subtitle: taskData.subtitle,
+        assignee: taskData.assignee,
+        dueDate: taskData.dueDate,
+        priority: taskData.priority,
+        status: taskData.status,
+      });
+    } else {
+      const tempTask: Task = {
+        ...taskData,
+        id: 'temp-' + Date.now().toString(),
+        completed: taskData.status === 'Completed',
+        createdAt: Date.now(),
+        projectId: selectedProjectId || undefined,
+      };
+      setTasks([tempTask, ...tasks]);
+      await addTask({
+        text: taskData.text,
+        subtitle: taskData.subtitle,
+        assignee: taskData.assignee,
+        dueDate: taskData.dueDate,
+        priority: taskData.priority,
+        status: taskData.status,
+      }, selectedProjectId || undefined);
+    }
   };
 
   const handleCreateProject = async (name: string, description: string) => {
@@ -88,13 +102,7 @@ export default function TaskManagerClient({ initialTasks, initialProjects }: Pro
     await createProject(name, description);
   };
 
-  const focusNewTaskInput = () => {
-    if (taskInputRef.current) {
-      taskInputRef.current.scrollIntoView({ behavior: 'smooth' });
-      const input = taskInputRef.current.querySelector('input');
-      if (input) input.focus();
-    }
-  };
+
 
   const filteredTasks = useMemo(() => {
     if (!selectedProjectId) return tasks;
@@ -113,23 +121,31 @@ export default function TaskManagerClient({ initialTasks, initialProjects }: Pro
 
   return (
     <div className="flex w-full min-h-screen bg-[#f1f5f9]">
-      <Sidebar 
-        projects={projects}
-        selectedProjectId={selectedProjectId}
-        onSelectProject={setSelectedProjectId}
-        onNewTaskClick={focusNewTaskInput}
-      />
       <div className="flex-1 flex flex-col min-w-0">
-        <Header onCreateProjectClick={() => setIsProjectModalOpen(true)} />
+        <Header 
+          onCreateProjectClick={() => setIsProjectModalOpen(true)} 
+          onNewTaskClick={() => { setEditingTask(undefined); setIsTaskModalOpen(true); }}
+        />
         <main className="p-8 flex-1 overflow-y-auto">
           <div className="max-w-6xl mx-auto space-y-8">
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800">{currentProjectName}</h2>
-              <p className="text-sm text-slate-500 mt-1">Manage and track your active enterprise projects.</p>
-            </div>
-
-            <div ref={taskInputRef} className="bg-[#1e3a8a] p-4 rounded-2xl shadow-sm">
-              <TaskInput onAdd={handleAddTask} />
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-800">{currentProjectName}</h2>
+                <p className="text-sm text-slate-500 mt-1">Manage and track your active enterprise projects.</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-semibold text-slate-700">Project</label>
+                <select 
+                  value={selectedProjectId || ''} 
+                  onChange={(e) => setSelectedProjectId(e.target.value || null)}
+                  className="border border-slate-200 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-[#1e3a8a] outline-none bg-white shadow-sm font-medium"
+                >
+                  <option value="">All Tasks</option>
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <TaskTable 
@@ -212,6 +228,13 @@ export default function TaskManagerClient({ initialTasks, initialProjects }: Pro
         isOpen={isProjectModalOpen} 
         onClose={() => setIsProjectModalOpen(false)} 
         onCreate={handleCreateProject} 
+      />
+      
+      <TaskModal 
+        isOpen={isTaskModalOpen} 
+        onClose={() => setIsTaskModalOpen(false)} 
+        onSave={handleSaveTask} 
+        initialData={editingTask} 
       />
     </div>
   );
