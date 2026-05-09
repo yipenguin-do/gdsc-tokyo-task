@@ -1,65 +1,105 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Task, FilterType } from '@/types/task';
+import TaskInput from '@/components/TaskInput';
+import TaskList from '@/components/TaskList';
+import FilterBar from '@/components/FilterBar';
 
 export default function Home() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [filter, setFilter] = useState<FilterType>('All');
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load from LocalStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('task-manager-data');
+    if (saved) {
+      try {
+        setTasks(JSON.parse(saved));
+      } catch (e) {
+        console.error('Failed to parse tasks', e);
+      }
+    }
+    setIsLoaded(true);
+  }, []);
+
+  // Save to LocalStorage
+  useEffect(() => {
+    if (isLoaded) {
+      localStorage.setItem('task-manager-data', JSON.stringify(tasks));
+    }
+  }, [tasks, isLoaded]);
+
+  const handleAddTask = (text: string) => {
+    const newTask: Task = {
+      id: crypto.randomUUID(),
+      text,
+      completed: false,
+      createdAt: Date.now(),
+    };
+    setTasks(prev => [newTask, ...prev]);
+  };
+
+  const handleToggleTask = (id: string) => {
+    setTasks(prev => prev.map(task => 
+      task.id === id ? { ...task, completed: !task.completed } : task
+    ));
+  };
+
+  const handleDeleteTask = (id: string) => {
+    setTasks(prev => prev.filter(task => task.id !== id));
+  };
+
+  const handleEditTask = (id: string, newText: string) => {
+    setTasks(prev => prev.map(task => 
+      task.id === id ? { ...task, text: newText } : task
+    ));
+  };
+
+  const filteredTasks = tasks.filter(task => {
+    if (filter === 'Active') return !task.completed;
+    if (filter === 'Completed') return task.completed;
+    return true;
+  });
+
+  const taskCounts = {
+    all: tasks.length,
+    active: tasks.filter(t => !t.completed).length,
+    completed: tasks.filter(t => t.completed).length,
+  };
+
+  if (!isLoaded) return null;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="flex-1 w-full max-w-3xl mx-auto py-12 px-6 flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
+          Task Manager
+        </h1>
+        <p className="text-zinc-400 text-lg">Manage your tasks beautifully.</p>
+      </header>
+
+      <div className="flex flex-col gap-6">
+        <TaskInput onAdd={handleAddTask} />
+        
+        {tasks.length > 0 && (
+          <FilterBar 
+            currentFilter={filter} 
+            onFilterChange={setFilter} 
+            taskCounts={taskCounts} 
+          />
+        )}
+        
+        <div className="bg-white/5 border border-white/10 rounded-3xl p-4 md:p-6 backdrop-blur-xl shadow-2xl">
+          <TaskList 
+            tasks={filteredTasks} 
+            onToggle={handleToggleTask} 
+            onDelete={handleDeleteTask} 
+            onEdit={handleEditTask} 
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
