@@ -11,14 +11,10 @@ import {
 } from '@heroicons/react/24/outline';
 
 const navItems = [
-  { name: 'Dashboard', href: '#', icon: Squares2X2Icon },
   { name: 'Tasks', href: '#', icon: CheckCircleIcon, active: true },
-  { name: 'Projects', href: '#', icon: FolderIcon },
-  { name: 'Calendar', href: '#', icon: CalendarIcon },
-  { name: 'Team', href: '#', icon: UsersIcon },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ onNewTask }: { onNewTask?: () => void }) {
   return (
     <aside className="w-64 bg-white border-r border-slate-200 flex flex-col h-screen sticky top-0 shrink-0">
       <div className="p-6">
@@ -29,7 +25,10 @@ export default function Sidebar() {
       </div>
 
       <div className="px-6 mb-8">
-        <button className="w-full bg-[#1e3a8a] text-white rounded-xl py-3 flex items-center justify-center gap-2 font-medium hover:bg-blue-900 transition-colors shadow-sm">
+        <button 
+          onClick={onNewTask}
+          className="w-full bg-[#1e3a8a] text-white rounded-xl py-3 flex items-center justify-center gap-2 font-medium hover:bg-blue-900 transition-colors shadow-sm"
+        >
           <PlusIcon className="w-5 h-5" strokeWidth={2.5} />
           New Task
         </button>
